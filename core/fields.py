@@ -132,10 +132,10 @@ class FlowField:
 
         # Left and right boundary-adjacent cells
         dTdx[:, 0] = (T[:, 1] - T[:, 0]) / dx
-        dTdz[:, -1] = (T[:, -1] - T[:, -2]) / dx
+        dTdx[:, -1] = (T[:, -1] - T[:, -2]) / dx
 
         # Top and bottom boundary-adjacent cells
-        dTdx[0, :] = (T[1, :] - T[0, :]) / dz
+        dTdz[0, :] = (T[1, :] - T[0, :]) / dz
         dTdz[-1, :] = (T[-1, :] - T[-2, :]) / dz
 
         self.dTdx = dTdx

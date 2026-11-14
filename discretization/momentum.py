@@ -25,7 +25,7 @@ class MomentumAssembler:
         self.N = mesh.Nx * mesh.Nz
 
     def assemble_u(self, fields: FlowField, faces: FaceField, dt):
-
+        relaxation_factor = 0.5
         lid_case = False
 
         # Reset coeff matrix that is being returned
@@ -79,6 +79,7 @@ class MomentumAssembler:
         # This must happen before zero-out block because central coeff. needs the boundary cell diffusion contribution
         # it is then zero-ed out because there is no neighboring cell on the boundary
         aP: np.ndarray = aE + aW + aN + aS + (Fe - Fw + Fs - Fn) + a0
+        
 
         ## Zero-out non neighbors   ~  should handle corners automatically too!
         aE[:, -1] = 0.0         # no right cell neighbors on last col
@@ -92,12 +93,14 @@ class MomentumAssembler:
         # transient contribution from a0 * w at time step
         bu += a0 * fields.uq_old - V * fields.dpdx
 
+        #Relaxatoin factors
+        bu += ((1.0 - relaxation_factor) / relaxation_factor) * aP * fields.uq
+        aP /= relaxation_factor
+
         # transposed momentum from u velocity
         dwdx_z = 0.5 * (fields.dwdx[:-1, :] + fields.dwdx[1:, :])
         
         tau_cross = mu_z * dwdx_z
-
-
 
         diffusion_stress = np.zeros_like(bu)
         diffusion_stress[:-1, :] += tau_cross * self.mesh.dx  # south
@@ -113,7 +116,6 @@ class MomentumAssembler:
         surface_tension[0, :] = self._source_surf_tension(fields.dgamma_dT, fields.dTdx, fields.T)
         # print(surface_tension[0, :])
         # surface_tension[:] = 0
-
 
         bu += diffusion_stress + source_momentum_sink + surface_tension
 
@@ -201,8 +203,9 @@ class MomentumAssembler:
 
         # This must happen before zero-out block because central coeff. needs the boundary cell diffusion contribution
         # it is then zero-ed out because there is no neighboring cell on the boundary
+        relaxation_factor = 0.5
         aP: np.ndarray = aE + aW + aN + aS + (Fe - Fw + Fs - Fn) + a0
-
+        
         ## Zero-out non neighbors   ~  should handle corners automatically too!
         aE[:, -1] = 0.0         # no right cell neighbors on last col
         aW[:, 0] = 0.0          # no left cell neighbors on first col
@@ -213,7 +216,10 @@ class MomentumAssembler:
         V = self.mesh.dx * self.mesh.dz * 1
         
         # transient contribution from a0 * w at time step
+        
         bw += a0 * fields.w_old - V * fields.dpdz
+        bw += ((1.0 - relaxation_factor) / relaxation_factor) * aP * fields.w
+        aP /= relaxation_factor
 
         # transposed momentum from u velocity
         dudz_x = 0.5 * (fields.dudz[:, :-1] + fields.dudz[:, 1:])
@@ -254,7 +260,7 @@ class MomentumAssembler:
         # source momentum sink from the mushy zone
         # utilizes full vector operation
 
-        G = 1       # permeability  TODO: UPDATE
+        G = 500       # permeability  TODO: UPDATE
         d = 1     # computational constant to avoid div by 0
 
         return -G * (1-e_vector)**2 / (e_vector**3 + d) * u_vector

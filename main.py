@@ -1,16 +1,14 @@
 # packages
-import os
 import argparse
-import copy
 import time
+import h5py
+from pathlib import Path
 from typing import Optional
 
 # Local classes
 from core import mesh
 from core.mesh import Mesh
 from core.fields import FlowField, FaceField
-# from core.material import Material
-from core.boundary_conditions import BoundaryCondition
 from core.settings import SolveSettings, PlotSettings
 
 from solver.energy import TemperatureModule
@@ -36,7 +34,7 @@ def setup():
     steps = args.steps
     mesh: Mesh = Mesh(x, y, z, args.nx, 1, args.nz, args.dt)
     # material = Material()
-    solverSettings = SolveSettings(0.25, 50)
+    solverSettings = SolveSettings(0.25, 50, relaxation_factor=0.5)
     plotSettings = PlotSettings()
 
     return solverSettings, plotSettings, mesh, steps, args.mode
@@ -70,7 +68,7 @@ def main(solveSettings: SolveSettings, plotSettings: PlotSettings, mesh: Mesh, s
 
         fields.calculate_temperature_gradients()
 
-        simpleSolve.run(100)
+        simpleSolve.run(50)
         energy.solve_energy()
 
         depthNew = energy.compute_depth()
@@ -98,6 +96,38 @@ def time_mode(solveSettings, plotSettings, mesh, steps, mode: RunModes):
     )
     end = time.perf_counter()
     print(f"Run: {mode} in {end-start:.4f}")
+
+def save_fields_to_h5(fields, filename, time=0.0, faces=None):
+    path = Path(filename)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    mesh = fields.mesh
+
+    with h5py.File(path, "w") as h5:
+        h5.attrs["time_s"] = time
+
+        grid = h5.create_group("mesh")
+        for name in ("x", "y", "z"):
+            grid.create_dataset(name, data=getattr(mesh, name))
+
+        for name in (
+            "Nx", "Ny", "Nz", "Lx", "Ly", "Lz",
+            "dx", "dy", "dz", "dt",
+        ):
+            grid.attrs[name] = getattr(mesh, name)
+
+        for group_name, obj in (("fields", fields), ("faces", faces)):
+            if obj is None:
+                continue
+
+            group = h5.create_group(group_name)
+            for name, value in vars(obj).items():
+                if isinstance(value, np.ndarray):
+                    group.create_dataset(
+                        name, data=value, compression="gzip"
+                    )
+
+    return path
+
 
 if __name__ == "__main__":
     
@@ -129,9 +159,17 @@ if __name__ == "__main__":
         mode=mode
     )
 
+    path = save_fields_to_h5(
+        F,
+        f"results/fields_50steps.h5",
+        time=1e-6*50,
+        faces=None,
+    )
 
-    fig, ax = plot_temperature(F)
-    plt.show()
+    print(path)
 
-    fig, ax = plot_velocity(F)
-    plt.show()
+    # fig, ax = plot_temperature(F)
+    # plt.show()
+
+    # fig, ax = plot_velocity(F)
+    # plt.show()
