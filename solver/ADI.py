@@ -18,64 +18,71 @@ def ADI(aP, aE, aW, aN, aS, rhs: np.ndarray, field_of_interest: np.ndarray, Nx, 
         Returns:
             T (np.ndarray): whole temperature field solved for the provided matrices
         """
+
         F = field_of_interest.copy()
+        converge = False
 
-        j = 0
-        # start with top row to bottom row
-        #iterating across row so aW is lower diagonal, aE is upper diagonal
-        for j in range(Nz):
+        while not converge:
             
-            # to prevent indexing errors
-            if j==0:
-                aN_rhs = np.zeros_like(aN[j, :])
-            else:
-                aN_rhs = aN[j, :] * F[j-1, :]
 
-            if j==Nz-1:
-                aS_rhs = np.zeros_like(aN[j, :])
-            else:
-                aS_rhs = aS[j, :] * F[j+1, :]
+            j = 0
+            # start with top row to bottom row
+            #iterating across row so aW is lower diagonal, aE is upper diagonal
+            for j in range(Nz):
+                
+                # to prevent indexing errors
+                if j==0:
+                    aN_rhs = np.zeros_like(aN[j, :])
+                else:
+                    aN_rhs = aN[j, :] * F[j-1, :]
 
-            a = -aW[j, :].copy()
-            b = aP[j, :].copy()
-            c = -aE[j, :].copy()
-            d = rhs[j, :].copy() + aN_rhs + aS_rhs
-            # print("Inputs:", a.shape, b.shape, c.shape, d.shape)
-            F[j, :] = _TDMA(a, b, c, d)
+                if j==Nz-1:
+                    aS_rhs = np.zeros_like(aN[j, :])
+                else:
+                    aS_rhs = aS[j, :] * F[j+1, :]
+
+                a = -aW[j, :].copy()
+                b = aP[j, :].copy()
+                c = -aE[j, :].copy()
+                d = rhs[j, :].copy() + aN_rhs + aS_rhs
+                # print("Inputs:", a.shape, b.shape, c.shape, d.shape)
+                F[j, :] = _TDMA(a, b, c, d)
 
 
-        i = 0
-        # start with left column and sweep to right column
-        #iterating across row so aW is lower diagonal, aE is upper diagonal
-        for i in range(Nx):
+            i = 0
+            # start with left column and sweep to right column
+            #iterating across row so aW is lower diagonal, aE is upper diagonal
+            for i in range(Nx):
+                
+                # to prevent indexing errors
+                if i==0:
+                    aW_rhs = np.zeros_like(aW[:, i])
+                else:
+                    aW_rhs = aW[:, i] * F[:, i-1]
+
+                if i==Nx-1:
+                    aE_rhs = np.zeros_like(aW[:, i])
+                else:
+                    aE_rhs = aE[:, i] * F[:, i+1]
+
+                a = -aN[:, i].copy()
+                b = aP[:, i].copy()
+                c = -aS[:, i].copy()
+                d = rhs[:, i].copy() + aW_rhs + aE_rhs
+                F[:, i] = _TDMA(a, b, c, d)
+
+
+            residual = rhs.copy() - aP * F
+
+            residual[:, :-1] += aE[:, :-1] * F[:, 1:]
+            residual[:, 1:]  += aW[:, 1:]  * F[:, :-1]
+
+            residual[1:, :]  += aN[1:, :]  * F[:-1, :]
+            residual[:-1, :] += aS[:-1, :] * F[1:, :]
             
-            # to prevent indexing errors
-            if i==0:
-                aW_rhs = np.zeros_like(aW[:, i])
-            else:
-                aW_rhs = aW[:, i] * F[:, i-1]
+            # print(f"ADI Residual = {residual.max}")
 
-            if i==Nx-1:
-                aE_rhs = np.zeros_like(aW[:, i])
-            else:
-                aE_rhs = aE[:, i] * F[:, i+1]
-
-            a = -aN[:, i].copy()
-            b = aP[:, i].copy()
-            c = -aS[:, i].copy()
-            d = rhs[:, i].copy() + aW_rhs + aE_rhs
-            F[:, i] = _TDMA(a, b, c, d)
-
-
-        # residual = rhs.copy() - aP * F
-
-        # residual[:, :-1] += aE[:, :-1] * F[:, 1:]
-        # residual[:, 1:]  += aW[:, 1:]  * F[:, :-1]
-
-        # residual[1:, :]  += aN[1:, :]  * F[:-1, :]
-        # residual[:-1, :] += aS[:-1, :] * F[1:, :]
-        
-        # print(f"ADI Residual = {residual.max}")
+            if  np.max(np.abs(residual)) < 1e-4: converge = True
 
         return F
 
