@@ -260,8 +260,8 @@ class MomentumAssembler:
         # source momentum sink from the mushy zone
         # utilizes full vector operation
 
-        G = 500       # permeability  TODO: UPDATE
-        d = 1     # computational constant to avoid div by 0
+        G = 1.6e6 # permeability  TODO: UPDATE
+        d = 1e-3     # computational constant to avoid div by 0
 
         return -G * (1-e_vector)**2 / (e_vector**3 + d) * u_vector
 
