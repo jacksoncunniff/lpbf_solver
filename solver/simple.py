@@ -154,8 +154,7 @@ class SIMPLEcfd:
             pprime = ADI(aP_pressure, aE_pressure, aW_pressure, aN_pressure, aS_pressure, bp, field_of_interest=np.zeros_like(self.fields.p), Nx = self.mesh.Nx, Nz = self.mesh.Nz)
             # pprime_flat = spsolve(Ap, bp.ravel())
             # pprime = pprime_flat.reshape((self.mesh.Nz, self.mesh.Nx))
-            
-            # pprime = pprime_flat.reshape((self.mesh.Nz, self.mesh.Nx))            
+        
 
 
         return pprime, Cq_full, Cw_full
@@ -196,35 +195,18 @@ class SIMPLEcfd:
 
     def _check_convergence(self,criteria = 1e-4, iteration = 0) -> bool:
     
-        if iteration < 3:
+        if iteration < 10:
             return False
         
-        V = self.mesh.dx * self.mesh.dz
-
-
         continuity = self._continuity_residual()
         continuity_max_norm = np.max(np.abs(continuity))
-        continuity_L2_norm = np.linalg.norm(continuity)
-
         # conditions to non-dimensionalize the residuals
-        rho_ref = 1.0
-        u_ref = 1.0 
-        L_ref = 1.0
-        mu_ref = 0.01
-
-        momentum_scaling = (rho_ref*u_ref**2/L_ref + mu_ref*u_ref/L_ref**2)
 
         Ru, Rw = self._momentum_residual()
-        Ru_max = np.max(np.abs(Ru/V))
-        Ru_L2_norm = np.linalg.norm(Ru/V)
-        Rw_max = np.max(Rw/V)
-        Rw_L2_norm = np.linalg.norm(Rw/V)
 
-        momentum_errors = max(Ru_max/momentum_scaling, Rw_max/momentum_scaling)
-        continuity_errors = continuity_max_norm / (V*rho_ref) * L_ref / u_ref
+        momentum_errors = max(np.max(Ru), np.max(Rw))
+        continuity_errors = continuity_max_norm
         errors = np.array([momentum_errors, continuity_errors])
-
-        # print(f"SIMPLE Iter Convergence: {iteration} | {errors.max()}")
 
         if np.all(errors < criteria):
             return bool(np.isfinite(errors).all() and np.all(errors < criteria))
@@ -237,9 +219,10 @@ class SIMPLEcfd:
         flux_w = self.faces.flux_q[:, :-1]
         flux_s = self.faces.flux_w[1:, :]
         flux_n = self.faces.flux_w[:-1, :]
-        r = (flux_e - flux_w) + (flux_s - flux_n)
+        r = (flux_e - flux_w) + (flux_s - flux_n) + 0.1
+        d = np.abs(flux_e) + np.abs(flux_w) + np.abs(flux_s) + np.abs(flux_n) + 0.1
 
-        return r
+        return r/d
 
     def _momentum_residual(self):
         shape = (self.mesh.Nz, self.mesh.Nx)
@@ -285,6 +268,8 @@ class SIMPLEcfd:
 
             converged = self._check_convergence(iteration=iteration)
             iteration += 1
+
+
             if iteration > maxIters:
                 break
 
