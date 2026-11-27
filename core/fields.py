@@ -181,7 +181,6 @@ class FlowField:
         self.k[mask] = K_ti(T)
 
         ## adding a mask should help prevent the update of values that are initialized as powder -> only update once they convert to solid?
-        ## revisit this TODO
 
 
 

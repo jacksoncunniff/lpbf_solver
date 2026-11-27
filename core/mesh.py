@@ -1,5 +1,9 @@
 import numpy as np
+from typing import Literal, Optional
 from dataclasses import dataclass, field
+from enum import Enum
+
+Plane = Literal["XZ", "YZ"]
 
 @dataclass
 class Mesh:

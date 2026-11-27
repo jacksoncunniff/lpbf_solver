@@ -25,7 +25,9 @@ def setup():
     parser.add_argument("--nz", type=int, default=50)
     parser.add_argument("--dt", type=float, default=1e-6)
     parser.add_argument("--steps", type=int, default=10)
-    parser.add_argument("--mode", type=str, default="SPSOLVE")
+    parser.add_argument("--mode", type=str, default="ADI")
+    parser.add_argument("--L", type=int, default=50)
+    parser.add_argument("--S", type=int, default=500)
 
     args = parser.parse_args()
     x = 0.9*1e-3# in [m]
@@ -33,13 +35,15 @@ def setup():
     z = 0.5*1e-3
     steps = args.steps
     mesh: Mesh = Mesh(x, y, z, args.nx, 1, args.nz, args.dt)
+    meshYZ: Mesh = Mesh(x, y, z, args.nx, 1, args.nz, args.dt)      ## TODO - implement YZ orientation solve
     # material = Material()
-    solverSettings = SolveSettings(0.25, 50, relaxation_factor=0.5)
+    solverSettings = SolveSettings(0.25, 50, relaxation_factor=0.25)
     plotSettings = PlotSettings()
 
     return solverSettings, plotSettings, mesh, steps, args.mode
 
-def main(solveSettings: SolveSettings, plotSettings: PlotSettings, mesh: Mesh, steps: int, mode: Optional[RunModes] = None):
+def solve_depth(solveSettings: SolveSettings, plotSettings: PlotSettings, mesh: Mesh, steps: int, mode: Optional[RunModes] = None):
+
     # Initialize variables and fields
     Nq = mesh.Nx
     Nz = mesh.Nz
@@ -56,7 +60,8 @@ def main(solveSettings: SolveSettings, plotSettings: PlotSettings, mesh: Mesh, s
     steady_state = False
     i = 0
     n = steps
-
+    depthUpdate = i
+    depth = 0.0
     # Main CFD execution loop
    
     while not steady_state:
@@ -70,24 +75,41 @@ def main(solveSettings: SolveSettings, plotSettings: PlotSettings, mesh: Mesh, s
 
         simpleSolve.run(50)
         energy.solve_energy()
-
+        fields.uq_old[:] = fields.uq
+        fields.w_old[:] = fields.w
         depthNew = energy.compute_depth()
-        # print(depthNew)
+        print(f"Depth: {depthNew}")
         t += mesh.dt
 
-        # if depthNew == depth:
-        #     steady_state = True
-        # else:
-        #     depth = depthNew
-        
-        i += 1
-        if i > n: steady_state = True
 
-    return fields
+        if (depthNew == depth):
+            # if the current depth of melt-pool does not change after x steps
+            # return true and exit solver
+                
+                if ((i - depthUpdate) > 50) and (i>=500):
+                    print("\n\n")
+                    print("==== REACHED BREAK LOOP ====")
+                    print("\n\n")
+                    steady_state = True
+                    
+        else:
+            # if the current depth is transient or has not had 10 steps
+            # of same depth, return false and continue while loop
+            depth = depthNew
+            depthUpdate = i
+        
+        i += 1  # counter var
+        if i > n: steady_state = True   # hard limit on iterations
+
+    depthLen = depth
+    depthTime = t
+    fields = fields
+
+    return depthLen, depthTime, fields
 
 def time_mode(solveSettings, plotSettings, mesh, steps, mode: RunModes):
     start = time.perf_counter()
-    main(
+    solve_depth(
         solveSettings= solveSettings,
         plotSettings= plotSettings,
         mesh = mesh,
@@ -128,30 +150,57 @@ def save_fields_to_h5(fields, filename, time=0.0, faces=None):
 
     return path
 
+def solve_width(target_time: float, solveSettings: SolveSettings, mesh: Mesh, mode: Optional[RunModes] = None):
+    width = 0.0
+
+    # first change for width solve -> mesh will be square, Nz*Nz in size
+    Nq = mesh.Nz
+    Nz = mesh.Nz
+    fields = FlowField(mesh, Nq, Nz)
+    faces = FaceField(mesh)
+
+    # Setup solver projects
+    energy = TemperatureModule(solveSettings, fields, faces, mesh, mesh.dt)
+    
+    simpleSolve =  SIMPLEcfd(solveSettings, fields, faces, mesh, mesh.dt, mode=mode)  
+
+    # Run time variables
+    tsteps = round(target_time / mesh.dt)
+    current = 0
+    # Main CFD execution loop
+   
+    while current < tsteps:
+        print(f"Step: {i+1}\nTime: {t}\n")
+
+        fields.update_material_properties()
+        energy.laser_update(current_t = t)        
+        fields.update_material_properties()
+
+        fields.calculate_temperature_gradients()
+
+        simpleSolve.run(50)
+        energy.solve_energy()
+        fields.uq_old[:] = fields.uq
+        fields.w_old[:] = fields.w
+        print(f"Depth: {depthNew}")
+        t += mesh.dt
+        
+        current += 1  # counter var
+
+    depthLen = depth
+    depthTime = t
+    fields = fields
+    width = energy.compute_width()
+    return width, fields
+
 
 if __name__ == "__main__":
     
 
     solverSettings, plotSettings, mesh, steps, mode = setup()
 
-    # time_mode(
-    #     solveSettings= solverSettings,
-    #     plotSettings= plotSettings,
-    #     mesh = mesh,
-    #     steps=steps,
-    #     mode="SPSOLVE"
-    # )
 
-    # time_mode(
-    #     solveSettings= solverSettings,
-    #     plotSettings= plotSettings,
-    #     mesh = mesh,
-    #     steps=steps,
-    #     mode="ADI"
-    # )
-
-
-    F = main(
+    depthLen, depthTime, depthFields = solve_depth(
         solveSettings= solverSettings,
         plotSettings= plotSettings,
         mesh = mesh,
@@ -159,17 +208,19 @@ if __name__ == "__main__":
         mode=mode
     )
 
+    width, widthFields = solve_width(
+        depthTime, 
+        solverSettings,
+        mesh,
+        mode=mode
+    )
+
     path = save_fields_to_h5(
         F,
-        f"results/fields_50steps.h5",
+        f"results/fields_50steps1.h5",
         time=1e-6*50,
         faces=None,
     )
 
     print(path)
 
-    # fig, ax = plot_temperature(F)
-    # plt.show()
-
-    # fig, ax = plot_velocity(F)
-    # plt.show()
