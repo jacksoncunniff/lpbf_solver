@@ -260,8 +260,8 @@ class MomentumAssembler:
         # source momentum sink from the mushy zone
         # utilizes full vector operation
 
-        G = 1.6e6 # permeability  TODO: UPDATE
-        d = 1e-3     # computational constant to avoid div by 0
+        G = 1.6e6 # permeability
+        d = 1e-3  # computational constant to avoid div by 0
 
         return -G * (1-e_vector)**2 / (e_vector**3 + d) * u_vector
 
@@ -273,7 +273,7 @@ class MomentumAssembler:
         dgamma_dT = np.zeros_like(dgamma_dT)
         dgamma_dT[:] = 1 * (-0.26 * 1e-3)
         s = np.zeros_like(dTdx_topRow)
-        s[liq_mask] = -dgamma_dT[liq_mask] * dTdx_topRow[liq_mask] * self.mesh.dx
+        s[liq_mask] = dgamma_dT[liq_mask] * dTdx_topRow[liq_mask] * self.mesh.dx
 
         return s
 
