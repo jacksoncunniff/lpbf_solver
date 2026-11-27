@@ -37,7 +37,7 @@ def setup():
     mesh: Mesh = Mesh(x, y, z, args.nx, 1, args.nz, args.dt)
     meshYZ: Mesh = Mesh(x, y, z, args.nx, 1, args.nz, args.dt)      ## TODO - implement YZ orientation solve
     # material = Material()
-    solverSettings = SolveSettings(0.25, 50, relaxation_factor=0.25)
+    solverSettings = SolveSettings(0.25, 50, relaxation_factor=0.25, laser_power=args.L, laser_speed=float(args.S/1000))
     plotSettings = PlotSettings()
 
     return solverSettings, plotSettings, mesh, steps, args.mode
@@ -52,7 +52,6 @@ def solve_depth(solveSettings: SolveSettings, plotSettings: PlotSettings, mesh: 
 
     # Setup solver projects
     energy = TemperatureModule(solveSettings, fields, faces, mesh, mesh.dt)
-    
     simpleSolve =  SIMPLEcfd(solveSettings, fields, faces, mesh, mesh.dt, mode=mode)  
 
     # Run time variables
@@ -196,10 +195,10 @@ def solve_width(target_time: float, solveSettings: SolveSettings, mesh: Mesh, mo
 
 if __name__ == "__main__":
     
-
+    # Initial settings for single solve
     solverSettings, plotSettings, mesh, steps, mode = setup()
 
-
+    # Depth solve and results
     depthLen, depthTime, depthFields = solve_depth(
         solveSettings= solverSettings,
         plotSettings= plotSettings,
@@ -208,19 +207,24 @@ if __name__ == "__main__":
         mode=mode
     )
 
-    width, widthFields = solve_width(
-        depthTime, 
-        solverSettings,
-        mesh,
-        mode=mode
-    )
+    # Width solve and results
+    # width, widthFields = solve_width(
+    #     depthTime, 
+    #     solverSettings,
+    #     mesh,
+    #     mode=mode
+    # )
 
-    path = save_fields_to_h5(
-        F,
-        f"results/fields_50steps1.h5",
-        time=1e-6*50,
-        faces=None,
-    )
+    # Save results
+    # path = save_fields_to_h5(
+    #     F,
+    #     f"results/fields_50steps1.h5",
+    #     time=1e-6*50,
+    #     faces=None,
+    # )
 
-    print(path)
+    print(f"Depth: {depthLen} [m]")
+    print(f"Time: {depthTime} [s]")
+
+
 
