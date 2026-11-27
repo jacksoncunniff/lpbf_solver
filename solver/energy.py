@@ -19,7 +19,7 @@ class TemperatureModule:
                  faces: FaceField,
                  mesh: Mesh,
                  dt: float,
-                 plane: Plane = "XZ"
+                 plane: Plane = "XZ",
                  ):
 
         self.dx = mesh.dx
@@ -36,19 +36,22 @@ class TemperatureModule:
         self.settings = settings
         self.assembler = EnergyAssembler()
 
+        self.laser_speed = settings.laser_speed
+        self.laser_power = settings.laser_power
+
     def laser_update(self, current_t):
         
         laser = LaserSource(
-                P = 200,                    #[W]
+                P = self.laser_power,       #[W]
                 A = 0.8,                    #[1]
                 Cp = self.fields.cp,        #[J/kg-K]
                 a = 100*1e-6,               #[m] -> micrometer * 1e-6
                 b = 100*1e-6,               #[m] ""
-                c = 100 * 1e-6,              #[m] ""
+                c = 30 * 1e-6,              #[m] ""
                 rho=self.fields.rho,        #[kg/m3]
                 k=self.fields.k,            #[W/m3-K]
-                V = 0.4,                    #[m/s]
-                t_prime = current_t,                #[s]
+                V = self.laser_speed,       #[m/s]
+                t_prime = current_t,        #[s]
         )
 
         dT = laser.temperature_update(
@@ -84,11 +87,11 @@ class TemperatureModule:
         return float(self.mesh.z[rows[-1]])
 
 
-    def compute_width(self):
+    def compute_width(self):        ## TODO - width calculations
         T = self.fields.T
 
         if not np.isfinite(T).all():
-            raise FloatingPointError("Cannot compute depth from invalid Te Field")
+            raise FloatingPointError("Cannot compute width from invalid Te Field")
 
         molten = T > 1878.0
         cols = np.flatnonzero(np.any(molten, axis=0))
