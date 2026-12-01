@@ -14,6 +14,7 @@ class SolveSettings:
     simple_iterations_max: int
     laser_power: float  # power of laser in [W]
     laser_speed: float  # speed of laser in [m/s]
+    save_path: str = ""
     mode: RunMode = "solve"
     relaxation_factor: float = 0.5 # random guess for now
 
