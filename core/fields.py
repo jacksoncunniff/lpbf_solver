@@ -8,9 +8,6 @@ from physics.material_properties import *
 FloatArray = npt.NDArray[np.float64]
 
 
-
-
-
 @dataclass
 class FlowField:
     """
@@ -51,6 +48,7 @@ class FlowField:
     dTdx: np.ndarray =  field(init=False)
     dTdz: np.ndarray =  field(init=False)
 
+    powder_tracker: np.ndarray = field(init=False)
 
     def __post_init__(self) -> None:
 
@@ -64,8 +62,8 @@ class FlowField:
         self.T: np.ndarray = np.ones(self.two_dim) * 303
         self.mu: np.ndarray = np.ones(self.two_dim) * 4 * 1e-3
         self.cp: np.ndarray = Cp_ti(self.T)
-        self.k: np.ndarray = (1-0.45)**4 * K_ti(self.T)
-        self.rho: np.ndarray = (1-0.45) * density_ti(self.T)
+        self.k: np.ndarray = (1-0.45)**4 * K_ti_solid(self.T)
+        self.rho: np.ndarray = (1-0.45) * density_ti_solid(self.T)
 
         self.liquid_frac: np.ndarray = np.zeros(self.two_dim)
         self.dgamma_dT: np.ndarray = np.zeros(self.Nq)
@@ -84,6 +82,8 @@ class FlowField:
         self.dudz: np.ndarray = np.zeros(self.two_dim)
         self.dTdx: np.ndarray = np.zeros(self.two_dim)
         self.dTdz: np.ndarray = np.zeros(self.two_dim)
+
+        self.powder_tracker: np.ndarray = np.zeros(self.two_dim)
 
     def calculate_pressure_gradients(self):
         """
@@ -144,7 +144,7 @@ class FlowField:
     def calculate_liquid_frac(self):
 
         Ts = 1878
-        Tl = 1923
+        Tl = 1928
 
         mask = (self.T > Ts) & (self.T < Tl)
         self.liquid_frac[self.T <= Ts] = 0
@@ -173,15 +173,31 @@ class FlowField:
         pass
 
     def update_material_properties(self):
-        mask = self.T > 303
-        T = self.T.copy()[mask]
-        self.mu[mask] = mu_ti(T)
-        self.rho[mask] = density_ti(T)
-        self.cp[mask] = Cp_ti(T)
-        self.k[mask] = K_ti(T)
+        self.update_powder_phase()
+        porosity = 0.45
+        powder_mask = self.powder_tracker == 0
+        
+
+        self.mu[:] = mu_ti(self.T)
+        self.rho[:] = density_ti_solid(self.T)
+        self.cp[:] = Cp_ti(self.T)
+        self.k[:] = K_ti_solid(self.T)
+
+        self.rho[powder_mask] *= (1 - 0.45)
+        self.k[powder_mask] *= (1 - 0.45)**4
 
         ## adding a mask should help prevent the update of values that are initialized as powder -> only update once they convert to solid?
 
+    def update_powder_phase(self) -> None:
+        """This method will update the phase array which represents whether the cell is still in
+        powder phase or not. This will be used when calculating temperature dependent material properties.
+        If a cell solidifies then cools below the solidus temperature, still need to track whether or not it is powder
+        or solid phase
+        """
+
+        self.powder_tracker[self.T >= 1928.0] = 1
+
+        pass
 
 
 @dataclass
