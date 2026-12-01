@@ -26,7 +26,6 @@ class MomentumAssembler:
 
     def assemble_u(self, fields: FlowField, faces: FaceField, dt):
         relaxation_factor = 0.5
-        lid_case = False
 
         # Reset coeff matrix that is being returned
         # Au = np.zeros((self.N, self.N), dtype=np.float64)
@@ -57,6 +56,8 @@ class MomentumAssembler:
         #interpolate interior mu face values for diffusion coeff.
         mu_q = 0.5 * (fields.mu[:, :-1] + fields.mu[:, 1:])
         mu_z = 0.5 * (fields.mu[:-1, :] + fields.mu[1:, :])
+        mu_q[:] = 4e-3
+        mu_z[:] = 4e-3
 
         De[:, :-1]  = 2 * self.mesh.dz / self.mesh.dx * mu_q
         Dw[:, 1:]   = 2 * self.mesh.dz / self.mesh.dx * mu_q
@@ -76,9 +77,17 @@ class MomentumAssembler:
         aN = Dn + np.maximum(Fn, 0)
         a0 = fields.rho * (self.mesh.dx * self.mesh.dz) / dt
 
+        # source momentum from mushy zone
+        V = self.mesh.dx * self.mesh.dz * 1
+        source_momentum_sink = np.zeros_like(aP)
+        fields.calculate_liquid_frac()
+        source_momentum_sink = self._source_momentum(fields.liquid_frac, fields.uq) * V
+
+
         # This must happen before zero-out block because central coeff. needs the boundary cell diffusion contribution
         # it is then zero-ed out because there is no neighboring cell on the boundary
-        aP: np.ndarray = aE + aW + aN + aS + (Fe - Fw + Fs - Fn) + a0
+        # aP: np.ndarray = aE + aW + aN + aS + (Fe - Fw + Fs - Fn) + a0
+        aP: np.ndarray = aE + aW + aN + aS + (Fe - Fw + Fs - Fn) + a0 - source_momentum_sink
         
 
         ## Zero-out non neighbors   ~  should handle corners automatically too!
@@ -88,8 +97,6 @@ class MomentumAssembler:
         aS[-1, :] = 0.0         # no bottom cell neighbors on bottom row
 
         # RHS
-        V = self.mesh.dx * self.mesh.dz * 1
-        
         # transient contribution from a0 * w at time step
         bu += a0 * fields.uq_old - V * fields.dpdx
 
@@ -106,18 +113,14 @@ class MomentumAssembler:
         diffusion_stress[:-1, :] += tau_cross * self.mesh.dx  # south
         diffusion_stress[1:, :]  -= tau_cross * self.mesh.dx  # north
 
-        # source momentum from mushy zone
-        source_momentum_sink = np.zeros_like(bu)
-        source_momentum_sink = self._source_momentum(fields.liquid_frac, fields.uq_old) * V
-        # source_momentum_sink[:] = 0
+
 
         # # source surface tension from marangoni effect
         surface_tension = np.zeros_like(bu)
         surface_tension[0, :] = self._source_surf_tension(fields.dgamma_dT, fields.dTdx, fields.T)
-        # print(surface_tension[0, :])
-        # surface_tension[:] = 0
 
-        bu += diffusion_stress + source_momentum_sink + surface_tension
+        # bu += diffusion_stress +  surface_tension + source_momentum_sink * fields.uq_old
+        bu += diffusion_stress +  surface_tension
 
         bu_ = bu.copy()
         aP_ = aP.copy()
@@ -181,6 +184,9 @@ class MomentumAssembler:
         mu_q = 0.5 * (fields.mu[:, :-1] + fields.mu[:, 1:])
         mu_z = 0.5 * (fields.mu[:-1, :] + fields.mu[1:, :])
 
+        mu_q[:] = 4e-3
+        mu_z[:] = 4e-3
+
         De[:, :-1]  = self.mesh.dz / self.mesh.dx * mu_q
         Dw[:, 1:]   = self.mesh.dz / self.mesh.dx * mu_q
         Ds[:-1, :]  = 2 * self.mesh.dx / self.mesh.dz * mu_z
@@ -201,10 +207,18 @@ class MomentumAssembler:
         aN = Dn + np.maximum(Fn, 0)
         a0 = fields.rho * (self.mesh.dx * self.mesh.dz) / dt
 
+        # source momentum from mushy zone
+        V = self.mesh.dx * self.mesh.dz * 1
+        source_momentum_sink = np.zeros_like(bw)
+        fields.calculate_liquid_frac()
+        source_momentum_sink = self._source_momentum(fields.liquid_frac, fields.w_old) * V
+
+
         # This must happen before zero-out block because central coeff. needs the boundary cell diffusion contribution
         # it is then zero-ed out because there is no neighboring cell on the boundary
         relaxation_factor = 0.5
-        aP: np.ndarray = aE + aW + aN + aS + (Fe - Fw + Fs - Fn) + a0
+        aP: np.ndarray = aE + aW + aN + aS + (Fe - Fw + Fs - Fn) + a0 - source_momentum_sink
+        # aP: np.ndarray = aE + aW + aN + aS + (Fe - Fw + Fs - Fn) + a0
         
         ## Zero-out non neighbors   ~  should handle corners automatically too!
         aE[:, -1] = 0.0         # no right cell neighbors on last col
@@ -213,7 +227,6 @@ class MomentumAssembler:
         aS[-1, :] = 0.0         # no bottom cell neighbors on bottom row
 
         # RHS
-        V = self.mesh.dx * self.mesh.dz * 1
         
         # transient contribution from a0 * w at time step
         
@@ -228,12 +241,8 @@ class MomentumAssembler:
         diffusion_stress[:, 1:] -= tau_cross * self.mesh.dz # west contribuion
         diffusion_stress[:, :-1] += tau_cross * self.mesh.dz # east contribution
 
-        # source momentum from mushy zone
-        source_momentum_sink = np.zeros_like(bw)
-        fields.calculate_liquid_frac()
-        source_momentum_sink = self._source_momentum(fields.liquid_frac, fields.w) * V
-
-        bw += diffusion_stress + source_momentum_sink
+        # bw += diffusion_stress + source_momentum_sink * fields.w_old
+        bw += diffusion_stress
 
         bw_ = bw.copy()
         aP_ = aP.copy()
@@ -263,17 +272,20 @@ class MomentumAssembler:
         G = 1.6e6 # permeability
         d = 1e-3  # computational constant to avoid div by 0
 
-        return -G * (1-e_vector)**2 / (e_vector**3 + d) * u_vector
+        # return -G * (1-e_vector)**2 / (e_vector**3 + d) * u_vector
+        return -G * (1-e_vector)**2 / (e_vector**3 + d)
 
-    def _source_surf_tension(self, dgamma_dT: np.ndarray, dTdx_all: np.ndarray, T: np.ndarray):
+    def _source_surf_tension(self, dgamma_dT: np.ndarray, dTdq: np.ndarray, T: np.ndarray):
 
         T_top = T[0,:]
-        liq_mask = T_top > 1878
-        dTdx_topRow = dTdx_all[0, :]
+        liq_mask = T_top > 1928
+        dTdq_topRow = dTdq[0, :]
+
         dgamma_dT = np.zeros_like(dgamma_dT)
         dgamma_dT[:] = 1 * (-0.26 * 1e-3)
-        s = np.zeros_like(dTdx_topRow)
-        s[liq_mask] = dgamma_dT[liq_mask] * dTdx_topRow[liq_mask] * self.mesh.dx
+        
+        s = np.zeros_like(dTdq_topRow)
+        s[liq_mask] = dgamma_dT[liq_mask] * dTdq_topRow[liq_mask] * self.mesh.dx    # TODO - make variable cross area for non regular grids
 
         return s
 

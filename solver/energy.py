@@ -39,15 +39,18 @@ class TemperatureModule:
         self.laser_speed = settings.laser_speed
         self.laser_power = settings.laser_power
 
+        print(f"Laser Speed = {self.laser_speed}")
+        print(f"Laser Power = {self.laser_power}")
+
     def laser_update(self, current_t):
         
         laser = LaserSource(
                 P = self.laser_power,       #[W]
                 A = 0.8,                    #[1]
                 Cp = self.fields.cp,        #[J/kg-K]
-                a = 100*1e-6,               #[m] -> micrometer * 1e-6
-                b = 100*1e-6,               #[m] ""
-                c = 30 * 1e-6,              #[m] ""
+                a = 50*1e-6,                #[m] -> micrometer * 1e-6
+                b = 50*1e-6,                #[m] ""
+                c = 5*1e-6,               #[m] ""
                 rho=self.fields.rho,        #[kg/m3]
                 k=self.fields.k,            #[W/m3-K]
                 V = self.laser_speed,       #[m/s]
