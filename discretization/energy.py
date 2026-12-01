@@ -14,8 +14,7 @@ class EnergyAssembler:
         pass
 
 
-
-    def assemble_temperature(self, mesh: Mesh, fields: FlowField, faces: FaceField, dt): 
+    def assemble_temperature_(self, mesh: Mesh, fields: FlowField, faces: FaceField, dt): 
         
         lid_case = True
         shape = mesh.Nz, mesh.Nx
@@ -50,6 +49,8 @@ class EnergyAssembler:
         k_w = np.zeros_like(fields.k)
         k_n = np.zeros_like(fields.k)
         k_s = np.zeros_like(fields.k) 
+        k_q = 0.5 * (fields.k[:, :-1] + fields.k[:, 1:])
+        k_z = 0.5 * (fields.k[:-1, :] + fields.k[1:, :])
         k_q = 0.5 * (fields.k[:, :-1] + fields.k[:, 1:])
         k_z = 0.5 * (fields.k[:-1, :] + fields.k[1:, :])
 
@@ -126,7 +127,100 @@ class EnergyAssembler:
 
         Nx = mesh.Nx
         Nz = mesh.Nz
-        A_T = self._build_sparse_matrix(aE_, aW_, aS_, aN_, aP_, Nx, Nz)
+        A_T = self._build_sparse_matrix(aE_, aW_, aS_, aN_, aP_T, Nx, Nz)
+        return A_T, b_T, aP_T, aP_T, aE, aW, aN, aS, a0
+
+    def assemble_temperature(self, mesh: Mesh, fields: FlowField, faces: FaceField, dt): 
+        
+        shape = mesh.Nz, mesh.Nx
+        dz = mesh.dz
+        dx = mesh.dx
+
+        b_T = np.zeros(shape)
+        A_T = np.zeros(shape)
+
+        aE = np.empty(shape)
+        aW = np.empty(shape)
+        aN = np.empty(shape)
+        aS = np.empty(shape)
+        aP = np.empty(shape)
+        a0 = np.empty(shape)
+
+        # Diffusion matrices
+        De = np.zeros(shape)
+        Dw = np.zeros(shape)
+        Ds = np.zeros(shape)
+        Dn = np.zeros(shape)
+
+        # Flux matrices
+        Fe = faces.flux_q[:, 1:]
+        Fw = faces.flux_q[:, :-1]
+        Fs = faces.flux_w[1:, :]
+        Fn = faces.flux_w[:-1, :] 
+
+        # Conduction diffusion
+        # k_q = 0.5 * (fields.k[:, :-1] + fields.k[:, 1:])
+        # k_z = 0.5 * (fields.k[:-1, :] + fields.k[1:, :])
+        k=fields.k      # harmonic averaging
+        k_q = 2 * k[:, :-1] * k[:, 1:] / (k[:, :-1] + k[:, 1:])
+        k_z = 2 * k[:-1, :] * k[1:, :] / (k[:-1, :] + k[1:, :])
+
+
+        De[:, :-1] = k_q * dz / dx
+        Dw[:, 1:]  = k_q * dz / dx  
+        Ds[:-1, :] = k_z * dx / dz
+        Dn[1:, :]  = k_z * dx / dz
+
+        De[:, -1] = 2 * fields.k[:, -1] * dz / dx
+        Dw[:, 0]  = 2 * fields.k[:, 0]  * dz / dx
+        Ds[-1, :] = 2 * fields.k[-1, :] * dx / dz
+
+        b_T[:, -1]  += De[:, -1] * 300
+        b_T[:, 0]   += Dw[:, 0]  * 300
+        b_T[-1, :]  += Ds[-1, :]  * 300
+
+        h = 1000 # UPDATE THIS LATER TODO
+        # R_eff is Dn but with conductive and convection between cell and to ambient condition = 300K
+        R_eff = np.zeros_like(b_T)
+        R_eff[0, :] = dx / (1.0/h + (dz/2)/fields.k[0, :])
+        b_T[0, :]   += R_eff[0, :] * 300 # convection heat loss
+
+        # Grid Peclet Numbers
+        # Pe = Fe / De
+        # Pw = Fw / Dw
+        # Ps = Fs / Ds
+        # Pn = Fn / Dn
+
+        def scheme():
+            # table 5.2 in patanakar, pg 95
+            # can be used for future methods besides upwind
+            return 1
+
+        aE = De * scheme() + fields.cp * np.maximum(-Fe, 0)
+        aW = Dw * scheme() + fields.cp * np.maximum(Fw, 0)
+        aS = Ds * scheme() + fields.cp * np.maximum(-Fs, 0)
+        aN = Dn * scheme() + fields.cp * np.maximum(Fn, 0)
+        a0 = fields.rho * fields.cp * (dx * dz) / dt
+        aP_T: np.ndarray = aE + aW + aN + aS + a0 + R_eff
+
+        # Zero-out non neighbors
+        aE[:, -1] = 0.0         # no right cell neighbors on last col
+        aW[:, 0] = 0.0          # no left cell neighbors on first col
+        aN[0, :] = 0.0          # no top cell neighbors on top row
+        aS[-1, :] = 0.0         # no bottom cell neighbors on bottom row
+
+        # RHS
+        b_T += a0 * fields.T
+        b_T_ = b_T.ravel()
+        aP_ = aP.ravel()
+        aE_ = aE.ravel()
+        aW_ = aW.ravel()
+        aS_ = aS.ravel()
+        aN_ = aN.ravel()
+
+        Nx = mesh.Nx
+        Nz = mesh.Nz
+        A_T = self._build_sparse_matrix(aE_, aW_, aS_, aN_, aP_T, Nx, Nz)
         return A_T, b_T, aP_T, aP_T, aE, aW, aN, aS, a0
 
 
