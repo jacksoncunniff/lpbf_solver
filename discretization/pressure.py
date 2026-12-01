@@ -79,10 +79,10 @@ def assemble_pressure_corrector(
     Cn = Cw_full[:-1, :]
 
     aP_pressure = Ce + Cwe + Cn + Cs
-    aE_pressure = Ce
-    aW_pressure = Cwe
-    aN_pressure = Cn
-    aS_pressure = Cs
+    aE_pressure = Ce.copy()
+    aW_pressure = Cwe.copy()
+    aN_pressure = Cn.copy()
+    aS_pressure = Cs.copy()
 
     mass_imbalance = (
     flux_q_star[:, 1:] - flux_q_star[:, :-1]
