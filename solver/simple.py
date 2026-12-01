@@ -146,14 +146,27 @@ class SIMPLEcfd:
         bp.ravel()[k] = 0
         Ap = Ap.tocsr(copy=True)
 
+        arrays = {
+            "aP_pressure": aP_pressure,
+            "aE_pressure": aE_pressure,
+            "aW_pressure": aW_pressure,
+            "aN_pressure": aN_pressure,
+            "aS_pressure": aS_pressure,
+            "bp": bp,
+        }
+
+        for name, values in arrays.items():
+            if not np.isfinite(values).all():
+                raise FloatingPointError(f"{name} is invalid before ADI")
+
         if self.mode == "SPSOLVE":
             pprime_flat = spsolve(Ap, bp.ravel())
             pprime = pprime_flat.reshape((self.mesh.Nz, self.mesh.Nx))
             # numerical_residual = bp - Ap @ pprime_flat
         else:
-            pprime = ADI(aP_pressure, aE_pressure, aW_pressure, aN_pressure, aS_pressure, bp, field_of_interest=np.zeros_like(self.fields.p), Nx = self.mesh.Nx, Nz = self.mesh.Nz)
-            # pprime_flat = spsolve(Ap, bp.ravel())
-            # pprime = pprime_flat.reshape((self.mesh.Nz, self.mesh.Nx))
+            # pprime = ADI(aP_pressure, aE_pressure, aW_pressure, aN_pressure, aS_pressure, bp, field_of_interest=np.zeros_like(self.fields.p), Nx = self.mesh.Nx, Nz = self.mesh.Nz)
+            pprime_flat = spsolve(Ap, bp.ravel())
+            pprime = pprime_flat.reshape((self.mesh.Nz, self.mesh.Nx))
         
 
 
@@ -199,18 +212,19 @@ class SIMPLEcfd:
             return False
         
         continuity = self._continuity_residual()
-        continuity_max_norm = np.max(np.abs(continuity))
-        # conditions to non-dimensionalize the residuals
-
         Ru, Rw = self._momentum_residual()
-
-        momentum_errors = max(np.max(Ru), np.max(Rw))
-        continuity_errors = continuity_max_norm
-        errors = np.array([momentum_errors, continuity_errors])
+        
+        c_error = np.max(continuity)
+        u_error = np.max(np.abs(Ru))
+        w_error = np.max(np.abs(Rw))
+        errors = np.array([c_error, u_error, w_error])
 
         if np.all(errors < criteria):
-            return bool(np.isfinite(errors).all() and np.all(errors < criteria))
+            return True
         else:
+            # print(
+            #     f"iter={iteration}: "
+            #     f"u={u_error:.6e}, w={w_error:.6e}, continuity={c_error:.6e})"
             return False
 
     def _continuity_residual(self):
@@ -219,10 +233,13 @@ class SIMPLEcfd:
         flux_w = self.faces.flux_q[:, :-1]
         flux_s = self.faces.flux_w[1:, :]
         flux_n = self.faces.flux_w[:-1, :]
-        r = (flux_e - flux_w) + (flux_s - flux_n) + 0.1
-        d = np.abs(flux_e) + np.abs(flux_w) + np.abs(flux_s) + np.abs(flux_n) + 0.1
+        r = (flux_e - flux_w) + (flux_s - flux_n)
+        d = np.sum(np.abs(flux_e) + np.abs(flux_w) + np.abs(flux_s) + np.abs(flux_n))
 
-        return r/d
+        if d == 0:
+            return 0.0
+
+        return np.sum(np.abs(r)) / d
 
     def _momentum_residual(self):
         shape = (self.mesh.Nz, self.mesh.Nx)
@@ -271,5 +288,7 @@ class SIMPLEcfd:
 
 
             if iteration > maxIters:
+                print()
                 break
 
+# 

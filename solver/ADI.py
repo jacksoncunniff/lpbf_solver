@@ -5,7 +5,7 @@ General file for the alternating-direction-implicit method that will be used to 
 """
 
 @jit(nopython=True)
-def ADI(aP, aE, aW, aN, aS, rhs: np.ndarray, field_of_interest: np.ndarray, Nx, Nz) -> np.ndarray:
+def ADI(aP, aE, aW, aN, aS, rhs: np.ndarray, field_of_interest: np.ndarray, Nx, Nz, tol: float = 1e-8) -> np.ndarray:
         """Implementation of alternating-direction implicit method that will sweep row by row across the computational
         domain to call the _TDMA algorithm on a simplified 1D problem.
 
@@ -23,8 +23,7 @@ def ADI(aP, aE, aW, aN, aS, rhs: np.ndarray, field_of_interest: np.ndarray, Nx, 
         converge = False
 
         while not converge:
-            
-
+        
             j = 0
             # start with top row to bottom row
             #iterating across row so aW is lower diagonal, aE is upper diagonal
@@ -71,7 +70,7 @@ def ADI(aP, aE, aW, aN, aS, rhs: np.ndarray, field_of_interest: np.ndarray, Nx, 
                 d = rhs[:, i].copy() + aW_rhs + aE_rhs
                 F[:, i] = _TDMA(a, b, c, d)
 
-
+                    #   b - A*x
             residual = rhs.copy() - aP * F
 
             residual[:, :-1] += aE[:, :-1] * F[:, 1:]
@@ -82,7 +81,13 @@ def ADI(aP, aE, aW, aN, aS, rhs: np.ndarray, field_of_interest: np.ndarray, Nx, 
             
             # print(f"ADI Residual = {residual.max}")
 
-            if  np.max(np.abs(residual)) < 1e-4: converge = True
+            residual_norm = np.max(np.abs(residual))
+
+            if not np.isfinite(residual_norm):
+                raise FloatingPointError("ADI residual became non-finite")
+
+            if residual_norm < tol:
+                converge = True
 
         return F
 
