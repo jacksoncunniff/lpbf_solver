@@ -20,6 +20,6 @@ def getPathToOpen():
 if __name__ == "__main__":
     
     file = getPathToOpen()
-    fig, ax = vs.plot_velocity_streams(file)
+    # fig, ax = vs.plot_velocity_streams(file)
     fig, ax = vs.plot_temp_h5(file)
     plt.show()

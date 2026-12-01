@@ -76,7 +76,7 @@ def save_fields_to_h5(fields, filename, time=0.0, faces=None):
 
     return path
 
-def solve_symmetric_heat(solveSettings: SolveSettings, mesh: Mesh, solveSteps = 100):
+def solve_symmetric_heat(solveSettings: SolveSettings, mesh: Mesh, solveSteps = 500):
 
     # Initialize variables and fields
     Nq = mesh.Nx
@@ -99,7 +99,7 @@ def solve_symmetric_heat(solveSettings: SolveSettings, mesh: Mesh, solveSteps = 
         t = _ * mesh.dt
         fields.update_material_properties()
 
-        if _ < (solveSteps/10+1):
+        if _ < (15):
             energy.laser_update(current_t = t)        
 
 
@@ -127,7 +127,7 @@ if __name__ == "__main__":
 
     # Save results
     path = save_fields_to_h5(
-        depthFields,
+        F,
         f"{solverSettings.save_path}.h5",
         time=1e-6*50,
         faces=None,

@@ -56,7 +56,7 @@ class LaserSource:
         X1 = (3*np.sqrt(3.0)*P*A)/(rho * C*np.pi*np.sqrt(np.pi))
 
         # This version of X2 contains an X offset of 50 micrometers to model full effect
-        X2 = np.exp(-3*((x-V*current_time - 50e-6)**2/(12*alpha*dt+a**2) + y**2/(12*alpha*dt+b**2) + z**2/(12*alpha*dt+c**2))) 
+        X2 = np.exp(-3*((x-V*current_time - 500/2*1e-6)**2/(12*alpha*dt+a**2) + y**2/(12*alpha*dt+b**2) + z**2/(12*alpha*dt+c**2))) 
         # X2 = np.exp(-3*((x-V*current_time)**2/(12*alpha*dt+a**2) + y**2/(12*alpha*dt+b**2) + z**2/(12*alpha*dt+c**2))) 
         
         X3 = np.sqrt(12*alpha*dt + a**2) * np.sqrt(12*alpha*dt + b**2) * np.sqrt(12*alpha*dt + c**2)

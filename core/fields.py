@@ -183,8 +183,8 @@ class FlowField:
         self.cp[:] = Cp_ti(self.T)
         self.k[:] = K_ti_solid(self.T)
 
-        self.rho[powder_mask] *= (1 - 0.45)
-        self.k[powder_mask] *= (1 - 0.45)**4
+        # self.rho[powder_mask] *= (1 - 0.45)
+        # self.k[powder_mask] *= (1 - 0.45)**4
 
         ## adding a mask should help prevent the update of values that are initialized as powder -> only update once they convert to solid?
 
