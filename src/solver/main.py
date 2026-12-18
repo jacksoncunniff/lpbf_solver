@@ -6,14 +6,14 @@ from pathlib import Path
 from typing import Optional
 
 # Local classes
-from core import mesh
-from core.mesh import Mesh
-from core.fields import FlowField, FaceField
-from core.settings import SolveSettings, PlotSettings
+from src.solver.core import mesh
+from src.solver.core.mesh import Mesh
+from src.solver.core.fields import FlowField, FaceField
+from src.solver.core.settings import SolveSettings, PlotSettings
 
-from solver.energy import TemperatureModule
-from solver.simple import SIMPLEcfd
-from solver.simple import RunModes
+from src.solver.energy import TemperatureModule
+from src.solver.simple import SIMPLEcfd
+from src.solver.simple import RunModes
 
 from postprocessing.visualize import *
 

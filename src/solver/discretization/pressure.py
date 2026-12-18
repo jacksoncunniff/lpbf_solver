@@ -2,8 +2,8 @@ import numpy as np
 from typing import Tuple
 from scipy.sparse import coo_array
 
-from core.mesh import Mesh
-from core.fields import FaceField, FlowField
+from src.solver.core.mesh import Mesh
+from src.solver.core.fields import FaceField, FlowField
 
 def face_velocity_interpolation(
         fields: FlowField,

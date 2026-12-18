@@ -1,7 +1,7 @@
 import numpy as np
 from dataclasses import dataclass, field
-from core.fields import FlowField
-from core.mesh import Mesh
+from src.solver.core.fields import FlowField
+from src.solver.core.mesh import Mesh
 
 
 """

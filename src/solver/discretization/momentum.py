@@ -2,9 +2,9 @@ import numpy as np
 from numpy.ctypeslib import as_array
 from scipy.sparse import coo_array
 
-from core.boundary_conditions import BoundaryCondition
-from core.fields import FaceField, FlowField
-from core.mesh import Mesh
+from src.solver.core.boundary_conditions import BoundaryCondition
+from src.solver.core.fields import FaceField, FlowField
+from src.solver.core.mesh import Mesh
 # from core.material import Material
 from typing import Literal, Optional
 MomentumComponent = Literal["uq", "w"]

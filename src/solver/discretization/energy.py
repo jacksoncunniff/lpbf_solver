@@ -2,9 +2,9 @@ import numpy as np
 from scipy.sparse import coo_array
 from typing import Literal, Optional
 
-from core.mesh import Mesh
-from core.fields import FlowField, FaceField
-from core.boundary_conditions import BoundaryCondition
+from src.solver.core.mesh import Mesh
+from src.solver.core.fields import FlowField, FaceField
+from src.solver.core.boundary_conditions import BoundaryCondition
 
 class EnergyAssembler:
 

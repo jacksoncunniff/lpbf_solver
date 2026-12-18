@@ -2,13 +2,13 @@ import numpy as np
 from scipy.sparse.linalg import spsolve
 from scipy.sparse import diags_array
 
-from solver.ADI import ADI
-from core.mesh import Mesh, Plane
-from core.settings import SolveSettings
+from src.solver.ADI import ADI
+from src.solver.core.mesh import Mesh, Plane
+from src.solver.core.settings import SolveSettings
 
-from core.fields import FlowField, FaceField
-from physics.heat_source import LaserSource
-from discretization.energy import EnergyAssembler
+from src.solver.core.fields import FlowField, FaceField
+from src.solver.physics.heat_source import LaserSource
+from src.solver.discretization.energy import EnergyAssembler
 
 class TemperatureModule:
 

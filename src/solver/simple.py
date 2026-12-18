@@ -1,15 +1,15 @@
 import numpy as np
 from scipy.sparse.linalg import spsolve
 
-from core.settings import SolveSettings
+from src.solver.core.settings import SolveSettings
 
-from core.mesh import Mesh
-from solver.ADI import ADI
-from core.fields import FlowField, FaceField
-from core.boundary_conditions import BoundaryCondition
+from src.solver.core.mesh import Mesh
+from src.solver.ADI import ADI
+from src.solver.core.fields import FlowField, FaceField
+from src.solver.core.boundary_conditions import BoundaryCondition
 
-from discretization.momentum import MomentumAssembler
-from discretization.pressure import assemble_pressure_corrector, face_velocity_interpolation, scalar_pressure_gradient
+from src.solver.discretization.momentum import MomentumAssembler
+from src.solver.discretization.pressure import assemble_pressure_corrector, face_velocity_interpolation, scalar_pressure_gradient
 
 from typing import Literal, Optional
 RunModes = Literal["ADI", "SPSOLVE"]
